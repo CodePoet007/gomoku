@@ -24,6 +24,7 @@ class Board {
         this.padding = 24;
         this.grid = [];
         this.lastMove = null; // 最后一步标记
+        this.placedCount = 0; // 已放置棋子计数器
         // 预生成木纹纹理参数（避免重绘时闪烁）
         this.woodTextureParams = this.generateWoodTextureParams();
 
@@ -39,7 +40,7 @@ class Board {
         for (let i = 0; i < 20; i++) {
             params.push({
                 lineWidth: Math.random() * 2 + 0.5,
-                y: Math.random() * 560, // 使用固定画布尺寸基准
+                yRatio: Math.random(), // 使用比例而非固定值
                 curve1: Math.random() * 10 - 5,
                 curve2: Math.random() * 10 - 5
             });
@@ -60,6 +61,7 @@ class Board {
             }
         }
         this.lastMove = null;
+        this.placedCount = 0;
         this.draw();
     }
 
@@ -124,7 +126,7 @@ class Board {
             ctx.strokeStyle = '#8B4513';
             ctx.lineWidth = param.lineWidth;
             ctx.beginPath();
-            const y = param.y * (this.canvas.height / 560); // 按实际画布高度缩放
+            const y = param.yRatio * this.canvas.height; // 使用比例计算实际位置
             ctx.moveTo(0, y);
             ctx.bezierCurveTo(
                 this.canvas.width * 0.3, y + param.curve1,
@@ -142,10 +144,13 @@ class Board {
      */
     drawStarPoints() {
         const ctx = this.ctx;
-        // 标准五子棋星位: 天元 + 四个角星
+        // 根据棋盘大小动态计算星位
+        const center = Math.floor(this.size / 2);
+        const corner = Math.floor(this.size / 4);
         const points = [
-            [7, 7],   // 天元
-            [3, 3], [3, 11], [11, 3], [11, 11] // 四角星
+            [center, center],   // 天元
+            [corner, corner], [corner, this.size - 1 - corner],
+            [this.size - 1 - corner, corner], [this.size - 1 - corner, this.size - 1 - corner] // 四角星
         ];
 
         ctx.fillStyle = '#8B4513';
@@ -228,10 +233,14 @@ class Board {
      * @param {number} y - 纵坐标
      */
     drawLastMoveMarker(x, y) {
+        // 边界检查
+        if (x < 0 || x >= this.size || y < 0 || y >= this.size) return;
+        const player = this.grid[x]?.[y];
+        if (!player) return;
+
         const ctx = this.ctx;
         const cx = this.padding + x * this.cellSize;
         const cy = this.padding + y * this.cellSize;
-        const player = this.grid[x][y];
 
         ctx.beginPath();
         ctx.arc(cx, cy, 6, 0, Math.PI * 2);
@@ -270,6 +279,7 @@ class Board {
         if (this.grid[x][y] === 0) {
             this.grid[x][y] = player;
             this.lastMove = { x, y };
+            this.placedCount++;
             this.draw();
             return true;
         }
@@ -282,7 +292,10 @@ class Board {
      * @param {number} y - 纵坐标
      */
     removeStone(x, y) {
+        // 边界检查
+        if (x < 0 || x >= this.size || y < 0 || y >= this.size) return;
         this.grid[x][y] = 0;
+        this.placedCount--;
         this.lastMove = null;
         this.draw();
     }
@@ -369,14 +382,7 @@ class Board {
      * @returns {boolean} 是否平局
      */
     isDraw() {
-        for (let i = 0; i < this.size; i++) {
-            for (let j = 0; j < this.size; j++) {
-                if (this.grid[i][j] === 0) {
-                    return false;
-                }
-            }
-        }
-        return true;
+        return this.placedCount >= this.size * this.size;
     }
 }
 
