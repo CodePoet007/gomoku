@@ -16,7 +16,11 @@ class Game {
         this.currentPlayer = 1; // 1: 黑, 2: 白
         this.history = [];
         this.gameOver = false;
-        this.winLine = null;
+        // 存储事件监听器引用，用于销毁时移除
+        this.eventListeners = [];
+        // 悬停节流
+        this.lastHoverTime = 0;
+        this.hoverThrottleDelay = 16; // ~60fps
 
         this.init();
     }
@@ -36,7 +40,8 @@ class Game {
      */
     setupCanvas() {
         const container = this.canvas.parentElement;
-        const maxSize = Math.min(container.clientWidth - 48, 560);
+        const padding = this.board ? this.board.padding * 2 : 48;
+        const maxSize = Math.min(container.clientWidth - padding, 560);
         const size = Math.max(320, maxSize);
 
         this.canvas.width = size;
@@ -44,8 +49,7 @@ class Game {
 
         // 重新计算格子大小
         if (this.board) {
-            this.board.cellSize = (size - 48) / 14;
-            this.board.padding = 24;
+            this.board.cellSize = (size - this.board.padding * 2) / (Board.BOARD_SIZE - 1);
             this.board.draw();
         }
     }
@@ -55,22 +59,49 @@ class Game {
      */
     bindEvents() {
         // 棋盘点击
-        this.canvas.addEventListener('click', (e) => this.handleClick(e));
+        this.addEvent(this.canvas, 'click', (e) => this.handleClick(e));
 
         // 悬停效果
-        this.canvas.addEventListener('mousemove', (e) => this.handleHover(e));
-        this.canvas.addEventListener('mouseleave', () => this.handleMouseLeave());
+        this.addEvent(this.canvas, 'mousemove', (e) => this.handleHover(e));
+        this.addEvent(this.canvas, 'mouseleave', () => this.handleMouseLeave());
+
+        // 触摸事件支持
+        this.addEvent(this.canvas, 'touchstart', (e) => this.handleTouchStart(e), { passive: false });
+        this.addEvent(this.canvas, 'touchmove', (e) => this.handleTouchMove(e), { passive: false });
+        this.addEvent(this.canvas, 'touchend', (e) => this.handleTouchEnd(e));
 
         // 重新开始
-        document.getElementById('restartBtn').addEventListener('click', () => this.restart());
+        this.addEvent(document.getElementById('restartBtn'), 'click', () => this.restart());
 
         // 悔棋
-        document.getElementById('undoBtn').addEventListener('click', () => this.undo());
+        this.addEvent(document.getElementById('undoBtn'), 'click', () => this.undo());
 
         // 窗口大小改变
-        window.addEventListener('resize', () => {
+        this.addEvent(window, 'resize', () => {
             this.setupCanvas();
         });
+    }
+
+    /**
+     * 添加事件监听器并记录引用
+     * @param {EventTarget} target - 事件目标
+     * @param {string} type - 事件类型
+     * @param {Function} handler - 处理函数
+     * @param {Object} options - 事件选项
+     */
+    addEvent(target, type, handler, options = {}) {
+        target.addEventListener(type, handler, options);
+        this.eventListeners.push({ target, type, handler, options });
+    }
+
+    /**
+     * 销毁游戏实例，移除所有事件监听器
+     */
+    destroy() {
+        this.eventListeners.forEach(({ target, type, handler, options }) => {
+            target.removeEventListener(type, handler, options);
+        });
+        this.eventListeners = [];
     }
 
     /**
@@ -98,7 +129,6 @@ class Game {
             const winLine = this.board.checkWin(pos.x, pos.y, this.currentPlayer);
             if (winLine) {
                 this.gameOver = true;
-                this.winLine = winLine;
                 this.board.highlightWinLine(winLine);
                 this.showWinner(this.currentPlayer);
                 return;
@@ -124,6 +154,11 @@ class Game {
     handleHover(e) {
         if (this.gameOver) return;
 
+        // 节流处理
+        const now = Date.now();
+        if (now - this.lastHoverTime < this.hoverThrottleDelay) return;
+        this.lastHoverTime = now;
+
         const pos = this.getCanvasPosition(e);
         if (pos && this.board.grid[pos.x][pos.y] === 0) {
             this.canvas.style.cursor = 'pointer';
@@ -131,6 +166,72 @@ class Game {
         } else {
             this.canvas.style.cursor = this.gameOver ? 'not-allowed' : 'default';
         }
+    }
+
+    /**
+     * 处理触摸开始
+     * @param {TouchEvent} e - 触摸事件
+     */
+    handleTouchStart(e) {
+        e.preventDefault();
+        if (this.gameOver) return;
+
+        const touch = e.touches[0];
+        const pos = this.getTouchPosition(touch);
+        if (pos && this.board.grid[pos.x][pos.y] === 0) {
+            this.touchStartPos = pos;
+            this.drawHoverPreview(pos.x, pos.y);
+        }
+    }
+
+    /**
+     * 处理触摸移动
+     * @param {TouchEvent} e - 触摸事件
+     */
+    handleTouchMove(e) {
+        e.preventDefault();
+        if (this.gameOver) return;
+
+        const touch = e.touches[0];
+        const pos = this.getTouchPosition(touch);
+        if (pos) {
+            if (this.board.grid[pos.x][pos.y] === 0) {
+                this.drawHoverPreview(pos.x, pos.y);
+            } else {
+                this.board.draw();
+            }
+        }
+    }
+
+    /**
+     * 处理触摸结束
+     * @param {TouchEvent} e - 触摸事件
+     */
+    handleTouchEnd(e) {
+        if (this.gameOver) return;
+
+        if (this.touchStartPos) {
+            const pos = this.touchStartPos;
+            this.touchStartPos = null;
+            // 模拟点击
+            this.handleClick({ clientX: e.changedTouches[0].clientX, clientY: e.changedTouches[0].clientY });
+        }
+        this.board.draw();
+    }
+
+    /**
+     * 获取触摸位置对应的画布坐标
+     * @param {Touch} touch - 触摸点
+     * @returns {Object|null} 棋盘坐标
+     */
+    getTouchPosition(touch) {
+        const rect = this.canvas.getBoundingClientRect();
+        const scaleX = this.canvas.width / rect.width;
+        const scaleY = this.canvas.height / rect.height;
+        const px = (touch.clientX - rect.left) * scaleX;
+        const py = (touch.clientY - rect.top) * scaleY;
+
+        return this.board.getPosition(px, py);
     }
 
     /**
@@ -160,13 +261,14 @@ class Game {
 
         if (this.currentPlayer === 1) {
             ctx.fillStyle = '#333333';
+            ctx.fill();
         } else {
             ctx.fillStyle = '#e0e0e0';
+            ctx.fill();
             ctx.strokeStyle = '#999999';
             ctx.lineWidth = 1;
             ctx.stroke();
         }
-        ctx.fill();
         ctx.restore();
     }
 
@@ -206,14 +308,20 @@ class Game {
         const lastMove = this.history[this.history.length - 1];
         const playerName = lastMove.player === 1 ? '黑' : '白';
         const col = String.fromCharCode(65 + lastMove.x); // A-O
-        const row = 15 - lastMove.y;
+        const row = Board.BOARD_SIZE - lastMove.y;
 
         const item = document.createElement('div');
         item.className = 'history-item';
-        item.innerHTML = `
-            <span class="move-number">#${this.history.length}</span>
-            <span>${playerName} ${col}${row}</span>
-        `;
+
+        const moveNumber = document.createElement('span');
+        moveNumber.className = 'move-number';
+        moveNumber.textContent = `#${this.history.length}`;
+
+        const moveInfo = document.createElement('span');
+        moveInfo.textContent = `${playerName} ${col}${row}`;
+
+        item.appendChild(moveNumber);
+        item.appendChild(moveInfo);
 
         list.appendChild(item);
         list.scrollTop = list.scrollHeight;
@@ -269,27 +377,44 @@ class Game {
 
         const modal = document.createElement('div');
         modal.className = 'modal-overlay';
-        modal.innerHTML = `
-            <div class="modal-content">
-                <h2>${title}</h2>
-                <p>${message}</p>
-                <div class="modal-buttons">
-                    ${showRestart ? '<button class="btn btn-primary" id="modalRestart">再来一局</button>' : ''}
-                    <button class="btn btn-outline" id="modalClose">关闭</button>
-                </div>
-            </div>
-        `;
 
-        document.body.appendChild(modal);
+        const content = document.createElement('div');
+        content.className = 'modal-content';
 
-        // 绑定事件
-        modal.querySelector('#modalClose').addEventListener('click', () => modal.remove());
+        const titleEl = document.createElement('h2');
+        titleEl.textContent = title;
+
+        const messageEl = document.createElement('p');
+        messageEl.textContent = message;
+
+        const buttons = document.createElement('div');
+        buttons.className = 'modal-buttons';
+
         if (showRestart) {
-            modal.querySelector('#modalRestart').addEventListener('click', () => {
+            const restartBtn = document.createElement('button');
+            restartBtn.className = 'btn btn-primary';
+            restartBtn.id = 'modalRestart';
+            restartBtn.textContent = '再来一局';
+            restartBtn.addEventListener('click', () => {
                 modal.remove();
                 this.restart();
             });
+            buttons.appendChild(restartBtn);
         }
+
+        const closeBtn = document.createElement('button');
+        closeBtn.className = 'btn btn-outline';
+        closeBtn.id = 'modalClose';
+        closeBtn.textContent = '关闭';
+        closeBtn.addEventListener('click', () => modal.remove());
+        buttons.appendChild(closeBtn);
+
+        content.appendChild(titleEl);
+        content.appendChild(messageEl);
+        content.appendChild(buttons);
+        modal.appendChild(content);
+
+        document.body.appendChild(modal);
 
         // 点击背景关闭
         modal.addEventListener('click', (e) => {
@@ -305,11 +430,10 @@ class Game {
         this.currentPlayer = 1;
         this.history = [];
         this.gameOver = false;
-        this.winLine = null;
 
         document.getElementById('gameStatus').textContent = '';
         document.getElementById('gameStatus').classList.remove('winner');
-        document.getElementById('historyList').innerHTML = '';
+        document.getElementById('historyList').textContent = '';
 
         this.canvas.classList.remove('disabled');
         this.updatePlayerDisplay();

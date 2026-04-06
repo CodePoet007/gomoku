@@ -7,12 +7,16 @@
  * 棋盘类
  */
 class Board {
+    // 类常量
+    static WIN_COUNT = 5;  // 连珠判定数量
+    static BOARD_SIZE = 15; // 棋盘大小
+
     /**
      * 构造函数
      * @param {HTMLCanvasElement} canvas - 画布元素
      * @param {number} size - 棋盘大小 (默认15x15)
      */
-    constructor(canvas, size = 15) {
+    constructor(canvas, size = Board.BOARD_SIZE) {
         this.canvas = canvas;
         this.ctx = canvas.getContext('2d');
         this.size = size;
@@ -20,8 +24,27 @@ class Board {
         this.padding = 24;
         this.grid = [];
         this.lastMove = null; // 最后一步标记
+        // 预生成木纹纹理参数（避免重绘时闪烁）
+        this.woodTextureParams = this.generateWoodTextureParams();
 
         this.init();
+    }
+
+    /**
+     * 生成木纹纹理参数
+     * @returns {Array} 纹理参数数组
+     */
+    generateWoodTextureParams() {
+        const params = [];
+        for (let i = 0; i < 20; i++) {
+            params.push({
+                lineWidth: Math.random() * 2 + 0.5,
+                y: Math.random() * 560, // 使用固定画布尺寸基准
+                curve1: Math.random() * 10 - 5,
+                curve2: Math.random() * 10 - 5
+            });
+        }
+        return params;
     }
 
     /**
@@ -97,19 +120,19 @@ class Board {
         ctx.save();
         ctx.globalAlpha = 0.1;
 
-        for (let i = 0; i < 20; i++) {
+        this.woodTextureParams.forEach((param) => {
             ctx.strokeStyle = '#8B4513';
-            ctx.lineWidth = Math.random() * 2 + 0.5;
+            ctx.lineWidth = param.lineWidth;
             ctx.beginPath();
-            const y = Math.random() * this.canvas.height;
+            const y = param.y * (this.canvas.height / 560); // 按实际画布高度缩放
             ctx.moveTo(0, y);
             ctx.bezierCurveTo(
-                this.canvas.width * 0.3, y + Math.random() * 10 - 5,
-                this.canvas.width * 0.7, y + Math.random() * 10 - 5,
+                this.canvas.width * 0.3, y + param.curve1,
+                this.canvas.width * 0.7, y + param.curve2,
                 this.canvas.width, y
             );
             ctx.stroke();
-        }
+        });
 
         ctx.restore();
     }
@@ -240,6 +263,10 @@ class Board {
      * @returns {boolean} 是否成功
      */
     placeStone(x, y, player) {
+        // 边界检查
+        if (x < 0 || x >= this.size || y < 0 || y >= this.size) {
+            return false;
+        }
         if (this.grid[x][y] === 0) {
             this.grid[x][y] = player;
             this.lastMove = { x, y };
@@ -289,7 +316,7 @@ class Board {
             const line = [{ x, y }];
 
             // 正向计数
-            for (let i = 1; i < 5; i++) {
+            for (let i = 1; i < Board.WIN_COUNT; i++) {
                 const nx = x + dx * i;
                 const ny = y + dy * i;
                 if (nx >= 0 && nx < this.size && ny >= 0 && ny < this.size && this.grid[nx][ny] === player) {
@@ -300,7 +327,7 @@ class Board {
             }
 
             // 反向计数
-            for (let i = 1; i < 5; i++) {
+            for (let i = 1; i < Board.WIN_COUNT; i++) {
                 const nx = x - dx * i;
                 const ny = y - dy * i;
                 if (nx >= 0 && nx < this.size && ny >= 0 && ny < this.size && this.grid[nx][ny] === player) {
@@ -310,7 +337,7 @@ class Board {
                 }
             }
 
-            if (line.length >= 5) {
+            if (line.length >= Board.WIN_COUNT) {
                 return line;
             }
         }
