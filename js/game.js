@@ -160,7 +160,7 @@ class Game {
         this.lastHoverTime = now;
 
         const pos = this.getCanvasPosition(e);
-        if (pos && this.board.grid[pos.x][pos.y] === 0) {
+        if (pos && this.board?.grid?.[pos.x]?.[pos.y] === 0) {
             this.canvas.style.cursor = 'pointer';
             this.drawHoverPreview(pos.x, pos.y);
         } else {
@@ -177,8 +177,9 @@ class Game {
         if (this.gameOver) return;
 
         const touch = e.touches[0];
+        if (!touch) return;
         const pos = this.getTouchPosition(touch);
-        if (pos && this.board.grid[pos.x][pos.y] === 0) {
+        if (pos && this.board?.grid?.[pos.x]?.[pos.y] === 0) {
             this.touchStartPos = pos;
             this.drawHoverPreview(pos.x, pos.y);
         }
@@ -193,9 +194,10 @@ class Game {
         if (this.gameOver) return;
 
         const touch = e.touches[0];
+        if (!touch) return;
         const pos = this.getTouchPosition(touch);
         if (pos) {
-            if (this.board.grid[pos.x][pos.y] === 0) {
+            if (this.board?.grid?.[pos.x]?.[pos.y] === 0) {
                 this.drawHoverPreview(pos.x, pos.y);
             } else {
                 this.board.draw();
@@ -431,9 +433,15 @@ class Game {
         this.history = [];
         this.gameOver = false;
 
-        document.getElementById('gameStatus').textContent = '';
-        document.getElementById('gameStatus').classList.remove('winner');
-        document.getElementById('historyList').textContent = '';
+        const status = document.getElementById('gameStatus');
+        if (status) {
+            status.textContent = '';
+            status.classList.remove('winner');
+        }
+        const historyList = document.getElementById('historyList');
+        if (historyList) {
+            historyList.textContent = '';
+        }
 
         this.canvas.classList.remove('disabled');
         this.updatePlayerDisplay();
@@ -466,6 +474,10 @@ class Game {
 }
 
 // 页面加载完成后初始化游戏
-document.addEventListener('DOMContentLoaded', () => {
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => {
+        new Game();
+    });
+} else {
     new Game();
-});
+}

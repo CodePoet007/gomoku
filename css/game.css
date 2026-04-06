@@ -155,6 +155,12 @@
     transform: none;
 }
 
+/* 键盘焦点样式 */
+.btn:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+}
+
 /* 模态框 */
 .modal-overlay {
     position: fixed;
