@@ -1,0 +1,48 @@
+/* css/variables.css - CSS变量定义 */
+:root {
+    /* 主题色 */
+    --primary-color: #6366f1;
+    --primary-hover: #4f46e5;
+    --primary-light: #e0e7ff;
+
+    /* 棋盘颜色 */
+    --board-bg: #e6b981;
+    --board-line: #a06e30;
+    --board-border: #643d11;
+
+    /* 棋子颜色 */
+    --black-stone: #1a1a1a;
+    --white-stone: #f5f5f5;
+
+    /* 文字颜色 */
+    --text-primary: #1f2937;
+    --text-secondary: #6b7280;
+
+    /* 背景色 */
+    --bg-primary: #f3f4f6;
+    --bg-secondary: #ffffff;
+
+    /* 间距 */
+    --spacing-xs: 6px;
+    --spacing-sm: 12px;
+    --spacing-md: 20px;
+    --spacing-lg: 32px;
+    --spacing-xl: 48px;
+
+    /* 圆角 */
+    --border-radius: 12px;
+    --border-radius-lg: 20px;
+
+    /* 阴影 */
+    --shadow-sm: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+    --shadow-md: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+    --shadow-lg: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+    --shadow-inner: inset 0 2px 4px 0 rgba(0, 0, 0, 0.06);
+
+    /* 过渡 */
+    --transition-fast: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    --transition-normal: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+
+    /* 字体 */
+    --font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
